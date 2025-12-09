@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的旅行足迹地图</title>
+    <style>
+        /* 重置默认样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* 全局变量（颜色方案） */
+        :root {
+            --primary-color: #2ecc71; /* 主色（蓝绿） */
+            --secondary-color: #f5f5dc; /* 辅助色（米白） */
+            --text-color: #333; /* 文本色 */
+            --gray-color: #95a5a6; /* 灰色 */
+            --white-color: #fff; /* 白色 */
+        }
+
+        /* 平滑滚动（锚点跳转效果） */
+        html {
+            scroll-behavior: smooth;
+            font-family: '微软雅黑', sans-serif;
+        }
+
+        /* 封面区样式 */
+        .hero {
+            height: 100vh;
+            background: url('https://source.unsplash.com/random/1920x1080/?travel,landscape') no-repeat center center/cover;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .hero-overlay {
+            background: rgba(0, 0, 0, 0.5); /* 半透明黑 overlay，提升文字可读性 */
+            padding: 2rem;
+            border-radius: 10px;
+            color: var(--white-color);
+        }
+
+        .hero-title {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .hero-subtitle {
+            font-size: 1.5rem;
+            font-weight: 300;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 导航栏样式（固定顶部） */
+        .navbar {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            background: var(--secondary-color);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            z-index: 100; /* 确保导航栏在最上层 */
+        }
+
+        .navbar-list {
+            list-style: none;
+            display: flex;
+            justify-content: center;
+            align-items: center; /* 垂直居中对齐 */
+            padding: 1rem 1.5rem; /* 左右增加 padding 避免搜索框贴边 */
+        }
+
+        .navbar-item {
+            margin: 0 1.5rem;
+        }
+
+        /* 搜索项样式（靠右） */
+        .search-item {
+            margin-left: auto; /* 自动左 margin 推至右侧 */
+        }
+
+        .search-form {
+            display: flex;
+            align-items: center;
+            gap: 0; /* 输入框与按钮无间隙 */
+        }
+
+        .search-input {
+            padding: 0.5rem 1rem; /* 与导航链接 padding 一致 */
+            width: 200px;
+            border: 1px solid var(--gray-color);
+            border-radius: 3px 0 0 3px; /* 左圆角 */
+            font-size: 1rem;
+            outline: none;
+        }
+
+        .search-input::placeholder {
+            color: var(--gray-color);
+        }
+
+        .search-btn {
+            padding: 0.5rem 1rem; /* 与导航链接 padding 一致 */
+            background-color: var(--primary-color);
+            color: var(--white-color);
+            border: none;
+            border-radius: 0 3px 3px 0; /* 右圆角 */
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .search-btn:hover {
+            background-color: #27ae60; /* 加深主色 hover 效果 */
+        }
+
+        .navbar-link {
+            text-decoration: none;
+            color: var(--text-color);
+            font-size: 1.1rem;
+            padding: 0.5rem 1rem;
+            border-bottom: 2px solid transparent;
+            transition: border-color 0.3s ease;
+        }
+
+        .navbar-link:hover {
+            border-color: var(--primary-color); /*  hover 时下划线效果 */
+        }
+
+        /* 核心内容区基础样式 */
+        .main-content {
+            margin-top: 60px; /* 避免内容被导航栏遮挡 */
+        }
+
+        .section {
+            padding: 4rem 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .section-title {
+            font-size: 2.5rem;
+            color: var(--primary-color);
+            margin-bottom: 2rem;
+            text-align: center;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+        /* 卡片容器（已打卡/待解锁） */
+        .card-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); /* 自动适配屏幕的网格布局 */
+            gap: 2rem;
+        }
+
+        /* 卡片基础样式 */
+        .card {
+            background: var(--white-color);
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px); /*  hover 时向上浮动 */
+        }
+
+        .card-img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover; /* 保持图片比例，裁剪多余部分 */
+        }
+
+        .card-content {
+            padding: 1.5rem;
+        }
+
+        .card-title {
+            font-size: 1.5rem;
+            color: var(--primary-color);
+            margin-bottom: 1rem;
+        }
+
+        .card-date {
+            font-size: 0.9rem;
+            color: var(--gray-color);
+            margin-bottom: 0.5rem;
+        }
+
+        .card-desc {
+            font-size: 1rem;
+            line-height: 1.6;
+            color: var(--text-color);
+            margin-bottom: 1rem;
+        }
+
+        .card-tip {
+            font-size: 0.9rem;
+            color: #e74c3c; /* 红色提示色 */
+            font-weight: 500;
+        }
+
+        /* 待解锁卡片样式（区分已打卡） */
+        .wish-card {
+            background: #f9f9f9; /* 浅灰色背景 */
+        }
+
+        .card-reason, .card-plan, .card-budget {
+            font-size: 1rem;
+            line-height: 1.6;
+            color: var(--text-color);
+            margin-bottom: 0.8rem;
+        }
+
+        /* 关于我模块样式 */
+        .about-section {
+            background: var(--secondary-color); /* 米白背景 */
+            border-top: 1px solid #eee;
+        }
+
+        .about-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2rem;
+            align-items: center;
+            justify-content: center; /* 水平居中 */
+            padding: 4rem 2rem; /* 保持原 padding */
+        }
+
+        .about-content {
+            flex: 1;
+            min-width: 300px; /* 小屏幕下保持宽度 */
+            text-align: center; /* 文本居中 */
+        }
+
+        .about-text {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            color: var(--text-color);
+            margin-bottom: 1rem;
+        }
+
+        /* 底部备注样式 */
+        .footer {
+            background: #333; /* 深灰背景 */
+            color: var(--white-color);
+            padding: 2rem 0;
+            text-align: center;
+        }
+
+        .footer-text {
+            font-size: 0.9rem;
+            line-height: 1.6;
+            opacity: 0.8; /* 降低透明度，不抢正文注意力 */
+        }
+
+        /* 响应式设计（适配手机） */
+        @media (max-width: 768px) {
+            .hero-title {
+                font-size: 3rem;
+            }
+
+            .hero-subtitle {
+                font-size: 1.2rem;
+            }
+
+            .navbar-list {
+                padding: 1rem;
+            }
+
+            .navbar-item {
+                margin: 0 0.8rem;
+            }
+
+            .search-input {
+                width: 150px; /* 手机端缩小搜索框宽度 */
+            }
+
+            .navbar-link {
+                font-size: 1rem;
+            }
+
+            .section {
+                padding: 3rem 1rem;
+            }
+
+            .section-title {
+                font-size: 2rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .hero-title {
+                font-size: 2.5rem;
+            }
+
+            .hero-subtitle {
+                font-size: 1rem;
+            }
+
+            .navbar-list {
+                flex-wrap: wrap; /* 手机端导航栏换行 */
+                gap: 1rem; /* 换行后间距 */
+                justify-content: center; /* 居中对齐 */
+            }
+
+            .search-item {
+                margin-left: 0; /* 取消右推效果 */
+                width: 100%; /* 搜索栏占满宽度 */
+            }
+
+            .search-form {
+                justify-content: center; /* 搜索栏居中 */
+            }
+
+            .search-input {
+                width: 200px; /* 恢复宽度 */
+            }
+
+            .navbar-link {
+                font-size: 0.9rem;
+                padding: 0.4rem 0.8rem;
+            }
+
+            .card-container {
+                grid-template-columns: 1fr; /* 手机端单列显示 */
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 1. 封面区（大标题+副标题） -->
+    <header class="hero">
+        <div class="hero-overlay">
+            <h1 class="hero-title">我的旅行足迹地图</h1>
+            <p class="hero-subtitle">每一步，都藏着故事</p>
+        </div>
+    </header>
+
+    <!-- 2. 导航栏（固定顶部+锚点链接+搜索框） -->
+    <nav class="navbar">
+        <ul class="navbar-list">
+            <li class="navbar-item"><a href="#visited" class="navbar-link">已打卡</a></li>
+            <li class="navbar-item"><a href="#wishlist" class="navbar-link">待解锁</a></li>
+            <li class="navbar-item"><a href="#about" class="navbar-link">关于我</a></li>
+            <!-- 新增搜索框 -->
+            <li class="navbar-item search-item">
+                <form id="city-search-form" class="search-form">
+                    <input type="text" id="city-input" class="search-input" placeholder="输入城市名，如‘北京’">
+                    <button type="submit" class="search-btn">Go</button>
+                </form>
+            </li>
+        </ul>
+    </nav>
+
+    <!-- 3. 核心内容区（已打卡/待解锁/关于我） -->
+    <main class="main-content">
+        <!-- 已打卡模块 -->
+        <section id="visited" class="section">
+            <h2 class="section-title">已打卡</h2>
+            <div class="card-container">
+                <!-- 地点1：秦皇岛北戴河（可替换为你的旅行地） -->
+                <div class="card">
+                    <img src="D:/t018c9e0b935c2bac50.png" alt="秦皇岛北戴河海边日落" class="card-img">
+                    <div class="card-content">
+                        <h3 class="card-title">秦皇岛北戴河</h3>
+                        <p class="card-date">2025年8月</p>
+                        <p class="card-desc">北戴河的海，是夏天最凉的风，踩在沙滩上，连脚印都带着咸咸的快乐。</p>
+                        <p class="card-tip"><strong>推荐</strong>：刘庄夜市的烤海鲜，鲜到跺脚！</p>
+                    </div>
+                </div>
+
+                <!-- 地点2：石家庄正定古城（可替换） -->
+                <div class="card">
+                    <img src="D:/t0134d829668bc36918.png" alt="石家庄正定古城墙" class="card-img">
+                    <div class="card-content">
+                        <h3 class="card-title">石家庄正定古城</h3>
+                        <p class="card-date">2025年10月</p>
+                        <p class="card-desc">走在古城墙下，仿佛穿越到了千年之前，每一块砖都藏着历史的故事。</p>
+                        <p class="card-tip"><strong>推荐</strong>：隆兴寺的千手观音，震撼到说不出话！</p>
+                    </div>
+                </div>
+
+                <!-- 地点3：保定白石山（可替换） -->
+                <div class="card">
+                    <img src="D:/t04f0f76e0b520edd6e.png" alt="保定白石山云海" class="card-img">
+                    <div class="card-content">
+                        <h3 class="card-title">保定白石山</h3>
+                        <p class="card-date">2025年11月</p>
+                        <p class="card-desc">站在山顶看云海，像踩在棉花糖上，风里都带着松针的香气。</p>
+                        <p class="card-tip"><strong>推荐</strong>：玻璃栈道，胆小的朋友慎走！</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 待解锁模块 -->
+        <section id="wishlist" class="section">
+            <h2 class="section-title">待解锁</h2>
+            <div class="card-container">
+                <!-- 愿望1：张家口草原天路（可替换） -->
+                <div class="card wish-card">
+                    <img src="D:/t016f16517313b18e58.jpg" alt="张家口草原天路" class="card-img">
+                    <div class="card-content">
+                        <h3 class="card-title">张家口草原天路</h3>
+                        <p class="card-reason"><strong>理由</strong>：想骑在马背上看草原日落，感受“天苍苍野茫茫”的辽阔。</p>
+                        <p class="card-plan"><strong>计划</strong>：2026年暑假</p>
+                        <p class="card-budget"><strong>预算</strong>：人均1500元（含交通+住宿+门票）</p>
+                    </div>
+                </div>
+
+                <!-- 愿望2：山西平遥古城（可替换） -->
+                <div class="card wish-card">
+                    <img src="D:/t01d95199750192bdc2.jpg" alt="山西平遥古城" class="card-img">
+                    <div class="card-content">
+                        <h3 class="card-title">山西平遥古城</h3>
+                        <p class="card-reason"><strong>理由</strong>：想住一次明清时期的四合院，吃一碗地道的平遥牛肉。</p>
+                        <p class="card-plan"><strong>计划</strong>：2026年国庆</p>
+                        <p class="card-budget"><strong>预算</strong>：人均2000元（含交通+住宿+门票+美食）</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 关于我模块 -->
+        <section id="about" class="section about-section">
+            <h2 class="section-title">关于我</h2>
+            <div class="about-container">
+                <div class="about-content">
+                    <p class="about-text">姓名:刘思漫 | 学校：河北软件职业技术学院 | 班级：大数据技术2025-01 | 学号25320114 
